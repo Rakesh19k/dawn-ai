@@ -3,7 +3,8 @@ import ChatThread from '@/components/Chats';
 import { VITE_APP_SOCKET_URL } from '@env';
 
 export default function Chat() {
-    const socketUrl = VITE_APP_SOCKET_URL
+    const socketUrl = 'wss://rag-base-socketapi-dev.bitcotapps.com'
+    console.log(socketUrl)
     const [ws, setWs] = useState<WebSocket | null>(null)
 
     useEffect(() => {

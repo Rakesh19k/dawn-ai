@@ -1,6 +1,6 @@
 import { predefinedQuestions } from '@/utils/constant';
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ViewBase } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import moment from 'moment';
 import { VITE_APP_SOCKET_URL } from '@env';
@@ -24,7 +24,6 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
       setBotMsg([...botMsg, string])
     }
   },[string])
-  console.log(botMsg)
 
   useEffect(() => {
     if(responseEnded) {
@@ -33,7 +32,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
         let conversation = [
           ...message,
           {
-            bot_msg: botMsg.join(''),
+            bot_msg: botMsg?.join(''),
             id: uniqueId,
             time: moment().utc().format('LT'),
             isContinue: false,
@@ -147,7 +146,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
           <Text style={styles.welcomeText}>Hi there,{'\n'}How can I help?</Text>
         </View>
 
-        {predefinedQuestions.map((question, index) => (
+        {predefinedQuestions?.map((question, index) => (
           <TouchableOpacity 
             key={index} 
             style={styles.questionButton}
@@ -162,7 +161,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
         <View style={{
             marginBottom: 60
         }}>
-          {message.map((msg: any) => (
+          {message?.map((msg: any) => (
             <View key={msg.id} style={{ 
               alignSelf: msg.user_input ? 'flex-end' : 'flex-start', 
               backgroundColor: msg.user_input ? '#D7D8FF' : '#f0f0f0', 
