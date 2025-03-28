@@ -24,7 +24,9 @@ const TermsComponent = ({navigation}: Props)  => {
   
 
     const handleAgree = () => {
-      navigation.navigate('Chat');
+      if (bottomScroll) {
+        navigation.navigate('Chat');
+      }
     }
 
     return (
@@ -54,7 +56,7 @@ const TermsComponent = ({navigation}: Props)  => {
             <TouchableOpacity style={styles.button}>
                 <Text style={styles.declineButton} onPress={() => navigation.navigate("Login")}>No thanks</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.button, styles.agreeButton]}>
+            <TouchableOpacity disabled={!bottomScroll} style={[styles.button, styles.agreeButton]}>
                 <Text style={styles.buttonText}  onPress={handleAgree}>I agree</Text>
             </TouchableOpacity>
         </View>

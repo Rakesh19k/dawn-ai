@@ -20,7 +20,10 @@ export const bulletPoints = [
     "Humans may process your conversations with me for quality purposes. ResMed may use any feedback that you provide to help improve me."
 ]; 
 export const predefinedQuestions = [
-    "Why do I always get a dry mouth or stuffy nose using CPAP?",
-    "What do I do when I can't register my device with myAir?", 
-    "I'd like to submit a complaint."
+    'What are the main risks associated with online conferencing?',
+    'What methods can unauthorized users use to gain access to virtual meeting rooms?',
+    'What are the implications of a breach of confidentiality during online conferences?'
+    // "Why do I always get a dry mouth or stuffy nose using CPAP?",
+    // "What do I do when I can't register my device with myAir?", 
+    // "I'd like to submit a complaint."
 ];

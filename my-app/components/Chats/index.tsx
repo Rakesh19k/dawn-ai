@@ -1,9 +1,15 @@
-import { predefinedQuestions } from '@/utils/constant';
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import moment from 'moment';
 import { VITE_APP_SOCKET_URL } from '@env';
+import Svg, { Path } from 'react-native-svg';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet} from 'react-native';
+import * as Speech from 'expo-speech';
+
+import { predefinedQuestions } from '@/utils/constant';
+import Loader from '../Loader';
+import { useDispatch, useSelector } from 'react-redux';
+import { setMessageAction } from '@/redux/actions';
+import { AppDispatch, RootState } from '@/redux/store';
 
 type ChatThreadProps = {
   socket: WebSocket | null; // Define the prop type here
@@ -13,11 +19,13 @@ type ChatThreadProps = {
 const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
   const socketUrl = VITE_APP_SOCKET_URL
   const scrollViewRef = React.useRef<ScrollView>(null);
-  const [message, setMessage] = useState<any>([]);
+  const message = useSelector((state: RootState) => state.chat.messages);
+  const dispatch = useDispatch<AppDispatch>();
   const [botMsg, setBotMsg] = useState<any>([])
   const [userInput, setUserInput] = useState<string>('')
   const [responseEnded, setResponseEnded] = useState<boolean>(false)
   const [string, setString] = useState<string>('')
+  const [isLoading, setIsLoading] = useState<boolean>(false)
 
   useEffect(() =>{
     if(string) {
@@ -41,7 +49,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
           },
         ]
         setString('')
-        setMessage(conversation)
+        dispatch(setMessageAction(conversation))
         setBotMsg([])
       }
       setResponseEnded(false)
@@ -52,17 +60,6 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
     let emitData = {
       action: 'sendMessage',
       message: {
-        // userInput: userInput,
-        // time_stamp: moment().utc().format('YYYY-MM-DD HH:mm:ss'),
-        // email: 'syed@bitcot.com',
-        // user_id: '1',
-        // use_rag: false,
-        // conversation_id: null,
-        // is_file_uploaded: false,
-        // retriever_type_str: 'default',
-        // completed: false,
-        // message_log: []
-        
           "user_input": userInput,
           "is_related_question": false,
           "time_stamp": "2025-03-21 13:24:01",
@@ -79,7 +76,8 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
           "completed": false,
           "websearch": false,
           "s3_url": null,
-          "n_image": null
+          "n_image": null,
+          message_log: []
       },
     }
 
@@ -96,13 +94,12 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
       socket.onmessage = function (event) {
         const msg = JSON.parse(event.data)
         if(msg.message?.response) {
-          // console.log(msg.message?.response)
           setString(msg.message?.response)
-        } else if (msg.message.message_log) {
+        } else if (msg?.message?.message_log) {
           setResponseEnded(true)
+          setIsLoading(false)
         } else if (msg.message) {
-          setResponseEnded(true)
-        } else {
+          setIsLoading(false)
           setResponseEnded(true)
         }
         // Handle incoming message here (e.g., update state)
@@ -110,7 +107,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
     }
   }
 
-  const handlePress = () => {
+  const handlePress = async () => {
     const uniqueId = Date.now(); // Generate a unique ID based on the current timestamp
     let chat = [
       ...message,
@@ -120,7 +117,8 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
         id: String(uniqueId)
       },
     ];
-    setMessage(chat);
+    dispatch(setMessageAction(chat))
+    setIsLoading(true)
     fetched(userInput)
     setUserInput("");
 
@@ -131,13 +129,28 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
     }
   }
 
-// console.log(message)
+  const handleQueryPress = async (query: string) => {
+    const uniqueId = Date.now(); // Generate a unique ID based on the current timestamp
+    let chat = [
+      ...message,
+      {
+        user_input: query?.replace(/\s+/g, ' ').trim(),
+        time: moment().format('LT'),
+        id: String(uniqueId)
+      },
+    ];
+    dispatch(setMessageAction(chat))
+    setIsLoading(true)
+    fetched(query)
+    setUserInput("");
+  }
 
   useEffect(() => {
     if (scrollViewRef.current) {
       scrollViewRef.current.scrollToEnd({ animated: true });
     }
   }, [message]);
+
 
   return (
     <View style={styles.container}>
@@ -148,33 +161,48 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
 
         {predefinedQuestions?.map((question, index) => (
           <TouchableOpacity 
-            key={index} 
+            key={index+1} 
             style={styles.questionButton}
-            // onPress={() => {
-            //   setMessage([question]);
-            // }}
+            disabled={isLoading}
+            onPress={() => handleQueryPress(question)}
           >
             <Text style={styles.questionIcon}>💬</Text>
             <Text style={styles.questionText}>{question}</Text>
           </TouchableOpacity>
         ))}
         <View style={{
-            marginBottom: 60
+            // marginBottom: 60
         }}>
           {message?.map((msg: any) => (
-            <View key={msg.id} style={{ 
-              alignSelf: msg.user_input ? 'flex-end' : 'flex-start', 
-              backgroundColor: msg.user_input ? '#D7D8FF' : '#f0f0f0', 
-              borderRadius: 10, 
-              padding: 10, 
-              marginVertical: 5, 
-              maxWidth: '80%',
-            }}>
-              <Text style={{ color: '#000' }}>{msg?.user_input}</Text>
-              <Text style={{ color: '#000' }}>{msg?.bot_msg}</Text>
-              <Text style={{ color: '#888', fontSize: 10 }}>{msg?.time}</Text>
+            <View key={msg.id}
+              style={{ 
+                alignSelf: msg.user_input ? 'flex-end' : 'flex-start', 
+                backgroundColor: msg.user_input ? '#D7D8FF' : '#f0f0f0', 
+                borderRadius: 10, 
+                padding: 10, 
+                marginVertical: 5, 
+                maxWidth: '80%'
+              }}
+            >
+              <Text style={{ color: '#000',  marginBottom: 5 }}>{msg?.user_input}</Text>
+              <Text style={{ color: '#000', marginBottom: 5, marginTop: -20 }}>{msg?.bot_msg}</Text>
+              <View style={styles.bottomWrapper}>
+                <Text style={{ color: '#888', fontSize: 10}}>{msg?.time}</Text>
+                {!msg?.user_input && 
+                  <TouchableOpacity onPress={() => Speech.speak(msg?.bot_msg)}>
+                    <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                      <Path d="M19.011 6C19.9362 6.70287 20.6863 7.61019 21.2028 8.65105C21.7192 9.6919 21.9879 10.8381 21.9879 12C21.9879 13.1619 21.7192 14.3081 21.2028 15.349C20.6863 16.3898 19.9362 17.2971 19.011 18" stroke="#868379" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></Path>
+                      <Path d="M17.011 8.5C19.689 10.447 19.68 13.56 17.011 15.5" stroke="#868379" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></Path>
+                      <Path d="M14.511 3.5C12.8767 3.50047 11.2772 3.97246 9.90453 4.85934C8.53182 5.74622 7.44414 7.01033 6.77199 8.5H4.51099C3.84795 8.5 3.21206 8.76339 2.74322 9.23223C2.27438 9.70107 2.01099 10.337 2.01099 11V13C2.01099 13.663 2.27438 14.2989 2.74322 14.7678C3.21206 15.2366 3.84795 15.5 4.51099 15.5H6.77199C7.44414 16.9897 8.53182 18.2538 9.90453 19.1407C11.2772 20.0275 12.8767 20.4995 14.511 20.5C14.6436 20.5 14.7708 20.4473 14.8645 20.3536C14.9583 20.2598 15.011 20.1326 15.011 20V4C15.011 3.86739 14.9583 3.74021 14.8645 3.64645C14.7708 3.55268 14.6436 3.5 14.511 3.5Z" stroke="#868379" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></Path>
+                    </Svg>
+                  </TouchableOpacity>
+                }
+              </View>
             </View>
           ))}
+          {isLoading ?  
+            <Loader />
+          : ""}
         </View>
       </ScrollView>
 
@@ -191,7 +219,11 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
             placeholder="Type your message..."
             multiline
           />
-          <TouchableOpacity onPress={handlePress} style={[styles.sendButton, { backgroundColor: userInput ? 'rgb(215, 216, 255)' : '#e0e0e0' }]}>
+          <TouchableOpacity 
+            onPress={handlePress} 
+            style={[styles.sendButton, { backgroundColor: userInput && !isLoading ? 'rgb(215, 216, 255)' : '#e0e0e0' }]} 
+            disabled={isLoading}
+          >
             <View>
                 <Svg
                     width="25"
@@ -254,14 +286,13 @@ export const styles = StyleSheet.create({
   },
   bottomContainer: {
     padding: 16,
-    // borderTopWidth: 1,
     borderTopColor: '#e0e0e0',
   },
   disclaimerText: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#666',
     marginBottom: 16,
-    lineHeight: 20,
+    lineHeight: 13,
     textAlign: "center"
   },
   inputContainer: {
@@ -271,6 +302,7 @@ export const styles = StyleSheet.create({
     borderColor: '#e0e0e0',
     borderRadius: 50,
     padding: 4,
+    marginBottom: 20
   },
   input: {
     flex: 1,
@@ -290,4 +322,10 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: "center"
   },
+  bottomWrapper: {
+    flexDirection: 'row',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: "space-between"
+  }
 });
