@@ -27,3 +27,6 @@ export const predefinedQuestions = [
     // "What do I do when I can't register my device with myAir?", 
     // "I'd like to submit a complaint."
 ];
+
+export const TYPING_PROMPT_MESSAGE = 'Looks like you were typing something! Here are some examples of what I can help you with.'
+export const INACTIVITY_PROMPT_MESSAGE = 'If you have any questions, simply reply here, I have provided some prompt questions below to get you started!'

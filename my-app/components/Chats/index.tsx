@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet} from 'react-native';
 import * as Speech from 'expo-speech';
 
-import { predefinedQuestions } from '@/utils/constant';
+import { INACTIVITY_PROMPT_MESSAGE, predefinedQuestions, TYPING_PROMPT_MESSAGE } from '@/utils/constant';
 import Loader from '../Loader';
 import { useDispatch, useSelector } from 'react-redux';
 import { setMessageAction } from '@/redux/actions';
@@ -26,6 +26,23 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
   const [responseEnded, setResponseEnded] = useState<boolean>(false)
   const [string, setString] = useState<string>('')
   const [isLoading, setIsLoading] = useState<boolean>(false)
+  const [divider, setDivider] = useState('')
+
+  useEffect(() => {
+    const inactivityTimeout = setTimeout(() => {
+      if (userInput.trim() === '' && !divider) {
+        setBotMsg((prev: any) => [...prev, INACTIVITY_PROMPT_MESSAGE]);
+        setResponseEnded(true);
+        setDivider('stepped-away')
+      } else {
+        setBotMsg((prev: any) => [...prev, TYPING_PROMPT_MESSAGE]);
+        setResponseEnded(true);
+        setDivider('stepped-away')
+      }
+    }, 60000); // 60 seconds of inactivity
+
+    return () => clearTimeout(inactivityTimeout);
+  }, [userInput]);
 
   useEffect(() =>{
     if(string) {
@@ -46,11 +63,13 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
             isContinue: false,
             response_time: uniqueId,
             related_question: [],
+            divider
           },
         ]
         setString('')
         dispatch(setMessageAction(conversation))
         setBotMsg([])
+        setDivider('')
       }
       setResponseEnded(false)
     }
@@ -145,10 +164,19 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
     setUserInput("");
   }
 
+  
   useEffect(() => {
-    if (scrollViewRef.current) {
-      scrollViewRef.current.scrollToEnd({ animated: true });
-    }
+    const scrollToBottom = () => {
+      if (scrollViewRef.current) {
+        scrollViewRef.current.scrollToEnd({ animated: true });
+      }
+    };
+
+    scrollToBottom(); // Scroll to bottom on initial render
+    return () => {
+      // Clean up the listener if necessary
+      // ws.onmessage = null;
+    };
   }, [message]);
 
 
@@ -170,34 +198,43 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
             <Text style={styles.questionText}>{question}</Text>
           </TouchableOpacity>
         ))}
-        <View style={{
-            // marginBottom: 60
-        }}>
+        <View>
           {message?.map((msg: any) => (
-            <View key={msg.id}
-              style={{ 
-                alignSelf: msg.user_input ? 'flex-end' : 'flex-start', 
-                backgroundColor: msg.user_input ? '#D7D8FF' : '#f0f0f0', 
-                borderRadius: 10, 
-                padding: 10, 
-                marginVertical: 5, 
-                maxWidth: '80%'
-              }}
-            >
-              <Text style={{ color: '#000',  marginBottom: 5 }}>{msg?.user_input}</Text>
-              <Text style={{ color: '#000', marginBottom: 5, marginTop: -20 }}>{msg?.bot_msg}</Text>
-              <View style={styles.bottomWrapper}>
-                <Text style={{ color: '#888', fontSize: 10}}>{msg?.time}</Text>
-                {!msg?.user_input && 
-                  <TouchableOpacity onPress={() => Speech.speak(msg?.bot_msg)}>
-                    <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                      <Path d="M19.011 6C19.9362 6.70287 20.6863 7.61019 21.2028 8.65105C21.7192 9.6919 21.9879 10.8381 21.9879 12C21.9879 13.1619 21.7192 14.3081 21.2028 15.349C20.6863 16.3898 19.9362 17.2971 19.011 18" stroke="#868379" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></Path>
-                      <Path d="M17.011 8.5C19.689 10.447 19.68 13.56 17.011 15.5" stroke="#868379" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></Path>
-                      <Path d="M14.511 3.5C12.8767 3.50047 11.2772 3.97246 9.90453 4.85934C8.53182 5.74622 7.44414 7.01033 6.77199 8.5H4.51099C3.84795 8.5 3.21206 8.76339 2.74322 9.23223C2.27438 9.70107 2.01099 10.337 2.01099 11V13C2.01099 13.663 2.27438 14.2989 2.74322 14.7678C3.21206 15.2366 3.84795 15.5 4.51099 15.5H6.77199C7.44414 16.9897 8.53182 18.2538 9.90453 19.1407C11.2772 20.0275 12.8767 20.4995 14.511 20.5C14.6436 20.5 14.7708 20.4473 14.8645 20.3536C14.9583 20.2598 15.011 20.1326 15.011 20V4C15.011 3.86739 14.9583 3.74021 14.8645 3.64645C14.7708 3.55268 14.6436 3.5 14.511 3.5Z" stroke="#868379" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></Path>
-                    </Svg>
-                  </TouchableOpacity>
+            <View key={msg.id}>
+              {msg?.divider === 'stepped-away' ? 
+                <View style={{
+                  marginVertical: 10, 
+                }}>
+                  <Text style={{ color: '#888', fontSize: 12, alignSelf:"center" }}>
+                    ------------ ⏳ Looks like you've stepped away ------------
+                  </Text>
+                  <Text style={{ color: '#666', fontSize: 14, marginTop: 6 }}>{msg.bot_msg}</Text>
+                </View>
+                : 
+                <View style={{ 
+                  alignSelf: msg.user_input ? 'flex-end' : 'flex-start', 
+                  backgroundColor: msg.user_input ? '#D7D8FF' : '#f0f0f0', 
+                  borderRadius: 10, 
+                  padding: 10, 
+                  marginVertical: 5, 
+                  maxWidth: '80%'
+                }}>
+                  <Text style={{ color: '#000',  marginBottom: 5 }}>{msg?.user_input}</Text>
+                  <Text style={{ color: '#000', marginBottom: 5, marginTop: -20 }}>{msg?.bot_msg}</Text>
+                  <View style={styles.bottomWrapper}>
+                    <Text style={{ color: '#888', fontSize: 10}}>{msg?.time}</Text>
+                    {!msg?.user_input && 
+                      <TouchableOpacity style={styles.speakButton} onPress={() => Speech.speak(msg?.bot_msg)}>
+                        <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                          <Path d="M19.011 6C19.9362 6.70287 20.6863 7.61019 21.2028 8.65105C21.7192 9.6919 21.9879 10.8381 21.9879 12C21.9879 13.1619 21.7192 14.3081 21.2028 15.349C20.6863 16.3898 19.9362 17.2971 19.011 18" stroke="#868379" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></Path>
+                          <Path d="M17.011 8.5C19.689 10.447 19.68 13.56 17.011 15.5" stroke="#868379" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></Path>
+                          <Path d="M14.511 3.5C12.8767 3.50047 11.2772 3.97246 9.90453 4.85934C8.53182 5.74622 7.44414 7.01033 6.77199 8.5H4.51099C3.84795 8.5 3.21206 8.76339 2.74322 9.23223C2.27438 9.70107 2.01099 10.337 2.01099 11V13C2.01099 13.663 2.27438 14.2989 2.74322 14.7678C3.21206 15.2366 3.84795 15.5 4.51099 15.5H6.77199C7.44414 16.9897 8.53182 18.2538 9.90453 19.1407C11.2772 20.0275 12.8767 20.4995 14.511 20.5C14.6436 20.5 14.7708 20.4473 14.8645 20.3536C14.9583 20.2598 15.011 20.1326 15.011 20V4C15.011 3.86739 14.9583 3.74021 14.8645 3.64645C14.7708 3.55268 14.6436 3.5 14.511 3.5Z" stroke="#868379" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></Path>
+                        </Svg>
+                      </TouchableOpacity>
+                    }
+                  </View>
+                </View>
                 }
-              </View>
             </View>
           ))}
           {isLoading ?  
@@ -327,5 +364,8 @@ export const styles = StyleSheet.create({
     display: 'flex',
     alignItems: 'center',
     justifyContent: "space-between"
+  },
+  speakButton: {
+    marginLeft: 14
   }
 });
