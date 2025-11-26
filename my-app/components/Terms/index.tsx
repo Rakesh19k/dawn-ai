@@ -111,7 +111,8 @@ export const styles = StyleSheet.create({
     padding: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 20,
+    marginTop: 10,
+    marginBottom: 20
   },
   button: {
     flex: 1,

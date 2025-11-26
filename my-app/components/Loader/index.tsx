@@ -30,7 +30,6 @@ const Loader = () => {
         <View style={{ 
               alignSelf: 'flex-start', 
               borderRadius: 10, 
-              padding: 10, 
               marginVertical: 5, 
               maxWidth: '80%',
             }}>

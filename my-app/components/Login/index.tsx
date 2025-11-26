@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,12 +11,17 @@ import {
 import { Dropdown } from 'react-native-element-dropdown';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { data } from '@/utils/constant';
+import { useDispatch, useSelector } from 'react-redux';
+import { RootState } from '@/redux/store';
+import { getSettingsAction } from '@/redux/actions';
 
 type Props = {
   readonly navigation: NativeStackNavigationProp<any>;
 };
 
 export default function LoginComponent ({ navigation }: Props) {
+  const dispatch = useDispatch()
+  const email = useSelector((state: RootState) => state.chat.email);
   const [formData, setFormData] = useState({
     name: '',
     email: '',

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import moment from 'moment';
+import { useNavigation } from '@react-navigation/native';
 import { VITE_APP_SOCKET_URL } from '@env';
 import Svg, { Path } from 'react-native-svg';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet} from 'react-native';
@@ -8,7 +9,7 @@ import * as Speech from 'expo-speech';
 import { INACTIVITY_PROMPT_MESSAGE, predefinedQuestions, TYPING_PROMPT_MESSAGE } from '@/utils/constant';
 import Loader from '../Loader';
 import { useDispatch, useSelector } from 'react-redux';
-import { setMessageAction } from '@/redux/actions';
+import { setMessageAction, setRelatedQuestionAction } from '@/redux/actions';
 import { AppDispatch, RootState } from '@/redux/store';
 
 type ChatThreadProps = {
@@ -17,6 +18,7 @@ type ChatThreadProps = {
 };
 
 const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
+  const navigation = useNavigation();
   const socketUrl = VITE_APP_SOCKET_URL
   const scrollViewRef = React.useRef<ScrollView>(null);
   const message = useSelector((state: RootState) => state.chat.messages);
@@ -113,7 +115,11 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
       socket.onmessage = function (event) {
         const msg = JSON.parse(event.data)
         if(msg.message?.response) {
-          setString(msg.message?.response)
+          if (msg.message.response.includes('<related_question>')) {
+            dispatch(setRelatedQuestionAction(msg.message.response))
+          } else {
+            setString(msg.message?.response)
+          }
         } else if (msg?.message?.message_log) {
           setResponseEnded(true)
           setIsLoading(false)
@@ -179,6 +185,10 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
     };
   }, [message]);
 
+  const handleMicPress = () => {
+    // navigation.navigate('VoiceAi'); // Ensure the route name matches your navigator
+  };
+
 
   return (
     <View style={styles.container}>
@@ -208,7 +218,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
                   <Text style={{ color: '#888', fontSize: 12, alignSelf:"center" }}>
                     ------------ ⏳ Looks like you've stepped away ------------
                   </Text>
-                  <Text style={{ color: '#666', fontSize: 14, marginTop: 6 }}>{msg.bot_msg}</Text>
+                  <Text style={{ color: '#666', fontSize: 14, marginTop: 6, textAlign: "center" }}>{msg.bot_msg}</Text>
                 </View>
                 : 
                 <View style={{ 
@@ -249,6 +259,26 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
         </Text>
 
         <View style={styles.inputContainer}>
+          {/* Mic icon */}
+          <TouchableOpacity onPress={handleMicPress}>
+            <Svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+            >
+              <Path
+                d="M12 14C13.6569 14 15 12.6569 15 11V5C15 3.34315 13.6569 2 12 2C10.3431 2 9 3.34315 9 5V11C9 12.6569 10.3431 14 12 14Z"
+                fill="#888"
+              />
+              <Path
+                d="M19 11C19 14.3137 16.3137 17 13 17H11C7.68629 17 5 14.3137 5 11H3C3 15.4183 6.58172 19 11 19V22H13V19C17.4183 19 21 15.4183 21 11H19Z"
+                fill="#888"
+              />
+            </Svg>
+          </TouchableOpacity>
+
+          {/* Text input */}
           <TextInput
             style={styles.input}
             value={userInput}
@@ -256,23 +286,20 @@ const ChatThread: React.FC<ChatThreadProps> = ({ socket, setWs }) => {
             placeholder="Type your message..."
             multiline
           />
+
+          {/* Send button */}
           <TouchableOpacity 
             onPress={handlePress} 
             style={[styles.sendButton, { backgroundColor: userInput && !isLoading ? 'rgb(215, 216, 255)' : '#e0e0e0' }]} 
             disabled={isLoading}
           >
             <View>
-                <Svg
-                    width="25"
-                    height="25"
-                    viewBox="0 0 25 25"
-                    fill="none"
-                >
-                    <Path
-                      d="M3.80554 23.2593V4.74075L25.7963 14L3.80554 23.2593ZM5.54165 20.5683L21.2824 14L5.54165 7.34492V12.206L12.544 14L5.54165 15.7361V20.5683Z"
-                      fill="#B7B7B8"
-                    />
-                  </Svg>
+              <Svg width="25" height="25" viewBox="0 0 25 25" fill="none">
+                <Path
+                  d="M3.80554 23.2593V4.74075L25.7963 14L3.80554 23.2593ZM5.54165 20.5683L21.2824 14L5.54165 7.34492V12.206L12.544 14L5.54165 15.7361V20.5683Z"
+                  fill="#B7B7B8"
+                />
+              </Svg>
             </View>
           </TouchableOpacity>
         </View>
